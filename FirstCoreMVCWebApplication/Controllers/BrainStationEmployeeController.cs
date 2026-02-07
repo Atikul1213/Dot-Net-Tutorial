@@ -1,18 +1,33 @@
-﻿using FirstCoreMVCWebApplication.Data;
+﻿using FirstCoreMVCWebApplication.Caching.Services;
+using FirstCoreMVCWebApplication.Data;
 using FirstCoreMVCWebApplication.Models.BrainStationEmployeeModel;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace FirstCoreMVCWebApplication.Controllers
 {
     public class BrainStationEmployeeController : Controller
     {
+        #region Fields
         private readonly ApplicationDbContext _context;
-        public BrainStationEmployeeController(ApplicationDbContext context)
+        private readonly CacheManager _cacheManager;
+        private readonly IMemoryCache _memeoryCache;
+        #endregion
+
+        #region Ctor
+        public BrainStationEmployeeController(ApplicationDbContext context,
+            CacheManager cacheManager,
+            IMemoryCache memoryCache)
         {
             _context = context;
+            _cacheManager = cacheManager;
+            _memeoryCache = memoryCache;
         }
+        #endregion
+
+        #region Methods
 
         public IActionResult Index()
         {
@@ -129,8 +144,6 @@ namespace FirstCoreMVCWebApplication.Controllers
             return View(employee);
         }
 
-
-
         private async Task PoPulateViewModelAsync(EmployeeViewModel viewModel)
         {
             viewModel.Departments = await _context.Departments
@@ -161,5 +174,59 @@ namespace FirstCoreMVCWebApplication.Controllers
             viewModel.Genders = Enum.GetValues(typeof(Gender)).Cast<Gender>().ToList();
 
         }
+
+
+        public IActionResult GetAllCacheEntries()
+        {
+            var cacheEntries = new List<Object>();
+            var keys = _cacheManager.GetAllKeys();
+
+            foreach (var key in keys)
+            {
+                if (_memeoryCache.TryGetValue(key, out object? value))
+                {
+                    cacheEntries.Add(new
+                    {
+                        Key = key,
+                        Value = value
+                    });
+                }
+            }
+
+            return Ok(cacheEntries);
+        }
+
+        public IActionResult GetCacheEntry(string key)
+        {
+            if (_memeoryCache.TryGetValue(key, out object? value))
+            {
+                return Ok(new
+                {
+                    Key = key,
+                    Value = value
+                });
+            }
+
+            return Ok();
+        }
+
+        public IActionResult ClearAllCache()
+        {
+            _cacheManager.Clear();
+
+            return Ok("All cache entries cleared.");
+        }
+
+        public IActionResult ClearCacheByKey(string key)
+        {
+            if (_cacheManager.GetAllKeys().Contains(key))
+            {
+                _cacheManager.Remove(key);
+                return Ok($"Cache entry with key '{key}' has been removed.");
+            }
+            return Ok();
+        }
+
+        #endregion
     }
 }

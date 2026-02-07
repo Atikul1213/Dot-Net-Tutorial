@@ -7,12 +7,18 @@ namespace FirstCoreMVCWebApplication.Caching.Repository
 {
     public class LocalRepository
     {
+        #region Fields
+
         private readonly ApplicationDbContext _context;
         private readonly IMemoryCache _cache;
         private readonly TimeSpan _cacheExpiration = TimeSpan.FromMinutes(30);
         private readonly int _CacheAbsoluteDurationMinutes;
         private readonly int _CacheSlidingDurationMinutes;
         private readonly IConfiguration _configuration;
+
+        #endregion
+
+        #region Ctor
         public LocalRepository(ApplicationDbContext context,
             IMemoryCache cache,
             IConfiguration configuration)
@@ -24,6 +30,9 @@ namespace FirstCoreMVCWebApplication.Caching.Repository
             _CacheSlidingDurationMinutes = _configuration.GetValue<int?>("CacheSettings:CacheSlidingDurationMinutes") ?? 30;
         }
 
+        #endregion
+
+        #region Methods In Memory Cache
         public async Task<List<Department>> GetAllDepartmentsAsync()
         {
             var cacheKey = "BrainStationDepartments.Department";
@@ -45,10 +54,27 @@ namespace FirstCoreMVCWebApplication.Caching.Repository
             {
                 department = await _context.Departments.ToListAsync();
 
-                _cache.Set(cacheKey, department, _cacheExpiration);
+                /// Configure Sliding expiration
+                var _CacheSlidingDurationMinutes = new MemoryCacheEntryOptions()
+                    .SetPriority(CacheItemPriority.High)
+                    .SetSlidingExpiration(TimeSpan.FromMinutes(30));
+
+                /// Configure Absolute expiration
+                var _CacheAbsoluteDurationMinutes = new MemoryCacheEntryOptions()
+                    .SetAbsoluteExpiration(TimeSpan.FromMinutes(30))
+                    .SetPriority(CacheItemPriority.Low);
+
+                _cache.Set(cacheKey, department, _CacheSlidingDurationMinutes);
             }
 
             return department ?? new List<Department>();
+        }
+
+        public async Task AddDepartment(Department department)
+        {
+            _context.Departments.Add(department);
+            await _context.SaveChangesAsync();
+            RemoveDepartmentFromCache();
         }
 
         public void RemoveDepartmentFromCache()
@@ -57,6 +83,6 @@ namespace FirstCoreMVCWebApplication.Caching.Repository
             _cache.Remove(cacheKey);
         }
 
-
+        #endregion
     }
 }

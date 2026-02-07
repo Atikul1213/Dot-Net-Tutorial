@@ -5,17 +5,24 @@ namespace FirstCoreMVCWebApplication.Caching.Services
 {
     public class CacheManager
     {
+        #region Fields
         private readonly IMemoryCache _cache;
         private readonly ConcurrentDictionary<string, bool> _cacheKeys;
+        #endregion
+
+        #region Ctor
         public CacheManager(IMemoryCache cache)
         {
             _cache = cache;
             _cacheKeys = new ConcurrentDictionary<string, bool>();
         }
+        #endregion
 
+        #region Methods
         public void Set<T>(string key, T value, MemoryCacheEntryOptions options)
         {
             _cache.Set(key, value, options);
+            _cacheKeys.TryAdd(key, true);
         }
 
         public bool TryGetValue<T>(string key, out T? value)
@@ -47,5 +54,7 @@ namespace FirstCoreMVCWebApplication.Caching.Services
             }
             _cacheKeys.Clear();
         }
+
+        #endregion
     }
 }
